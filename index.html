@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PixelUni — NIE North</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+</head>
+<body>
+<main id="app">
+
+  <!-- 1. landing -->
+  <section id="vLanding" class="screen landing">
+    <canvas id="floaties" aria-hidden="true"></canvas>
+    <div class="hero">
+      <p class="eyebrow">✦ NIE campus, pixel edition</p>
+      <h1 class="hero-title">PixelUni <span>NIE North</span></h1>
+      <p class="hero-sub">Roam the campus as your own pixel pal.</p>
+      <button id="login" class="cta">Login with your username or USN</button>
+      <p class="fine">College email ending in <b>@nie.ac.in</b> required</p>
+    </div>
+  </section>
+
+  <!-- login panel -->
+  <div id="auth" class="auth hide">
+    <form id="authForm" class="auth-card" novalidate>
+      <h2 id="authTitle">Sign in to campus</h2>
+      <p class="auth-sub" id="authSub">Your username gets locked to your NIE email, so nobody else can take it.</p>
+      <label data-newonly>Username
+        <input id="fUser" maxlength="16" autocomplete="off" spellcheck="false" placeholder="pixelpenguin">
+      </label>
+      <label data-newonly>USN
+        <input id="fUsn" maxlength="15" autocomplete="off" spellcheck="false" placeholder="1NT23CS001">
+      </label>
+      <label>College email
+        <input id="fMail" type="email" autocomplete="username" spellcheck="false" placeholder="you@nie.ac.in">
+      </label>
+      <label data-hostedonly>Password
+        <input id="fPass" type="password" autocomplete="current-password" placeholder="at least 8 characters">
+      </label>
+      <label data-codeonly class="hide">Verification code
+        <input id="fCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" spellcheck="false" placeholder="123456">
+      </label>
+      <p class="err" id="authErr" role="alert"></p>
+      <div class="btns">
+        <button type="button" id="authBack">Back</button>
+        <button type="submit" class="go" id="authGo">Continue</button>
+      </div>
+      <p class="auth-switch" id="authSwitch"><button type="button" class="link" id="authMode">New here? Create your account</button></p>
+      <p class="auth-switch"><button type="button" class="link hide" id="authResend">Send a new code</button></p>
+      <p class="fine" id="authNote"></p>
+    </form>
+  </div>
+
+  <!-- 2. pick a pal type -->
+  <section id="vStart" class="screen hide">
+    <div class="who"><span data-who></span><button class="link" data-out>switch account</button></div>
+    <h1>Pixel Pal Maker</h1>
+    <p class="sub">Who are you making today? Pick one to start dressing up.</p>
+    <div class="pick" id="pick"></div>
+  </section>
+
+  <!-- 3. dress up -->
+  <section id="vMake" class="screen hide">
+    <div class="who"><span data-who></span><button class="link" data-out>switch account</button></div>
+    <h1>Build your pal</h1>
+    <p class="sub">Pick a look, name yourself, then step onto campus.</p>
+    <div class="make">
+      <div class="card">
+        <canvas id="pv" width="192" height="216" aria-label="Your character"></canvas>
+        <input type="text" id="nm" maxlength="12" placeholder="Name your pal" aria-label="Character name">
+        <div class="btns"><button id="rnd">Surprise me</button><button id="play" class="go">Enter Campus</button></div>
+        <div class="btns"><button id="back">Start over</button></div>
+      </div>
+      <div class="card">
+        <div class="tabs" id="tabs"></div>
+        <div id="opts"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. campus -->
+  <section id="vGame" class="screen hide game-frame">
+    <header class="top"><div><div class="eyebrow">✦ NIE North, pixel edition</div><h1 class="title">PixelUni</h1></div></header>
+    <div class="view" id="view">
+      <canvas id="game" width="480" height="240" aria-label="Scrollable pixel art campus and courtyard"></canvas>
+      <div class="badge" id="badge">DAY 01 &nbsp;·&nbsp; <b>CAMPUS</b></div>
+      <div class="hud">
+        <button class="icon" id="door" aria-label="Go inside">↪ GO INSIDE</button>
+        <button class="icon" id="edit" aria-label="Back to dress-up" title="Back to dress-up">✎</button>
+        <button class="icon" id="music" aria-label="Toggle music" title="Toggle music">♫</button>
+        <button class="icon" id="light" aria-label="Change time of day" title="Change time of day">☼</button>
+        <button class="icon" id="friends" aria-label="Campus friends" title="Who is online">👥</button>
+        <button class="icon" id="me" aria-label="My profile" title="My profile">☺</button>
+        <button class="icon" id="fullscreen" aria-label="Toggle fullscreen" title="Toggle fullscreen">⛶</button>
+      </div>
+      <div class="mobile"><button class="pill" data-key="left">◀</button><button class="pill jump" data-key="jump">JUMP</button><button class="pill" data-key="right">▶</button></div>
+      <div class="caption"><span class="controls"><span class="key">←</span><span class="key">→</span> walk &nbsp; <span class="key">SPACE</span> jump &nbsp; <span class="key">E</span> enter / exit</span></div>
+    </div>
+  </section>
+
+  <!-- who is online + chat -->
+  <div id="social" class="overlay hide">
+    <div class="sheet">
+      <header class="sheet-head">
+        <h2>Campus friends</h2>
+        <button class="x" id="socialClose" aria-label="Close">✕</button>
+      </header>
+      <div class="sheet-body">
+        <div class="people" id="people"></div>
+        <div class="chat">
+          <p class="chat-empty" id="chatEmpty">Pick a friend to chat with.</p>
+          <div class="chat-head hide" id="chatHead"></div>
+          <div class="chat-log hide" id="chatLog"></div>
+          <form class="chat-form hide" id="chatForm">
+            <input id="chatInput" maxlength="200" autocomplete="off" placeholder="Say something…" aria-label="Message">
+            <button class="go" type="submit">Send</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- someone's profile -->
+  <div id="profile" class="overlay hide">
+    <div class="profile-card">
+      <button class="x" id="profileClose" aria-label="Close">✕</button>
+      <canvas id="profileAvatar" width="96" height="108" aria-label="Player avatar"></canvas>
+      <h2 id="pName">Student</h2>
+      <p class="p-meta" id="pMeta"></p>
+      <p class="p-line" id="pSection"></p>
+      <p class="p-bio" id="pAbout"></p>
+      <a class="p-insta hide" id="pInsta" target="_blank" rel="noopener noreferrer"></a>
+      <div class="btns" id="pActions"></div>
+    </div>
+  </div>
+
+  <!-- my profile editor -->
+  <div id="editMe" class="overlay hide">
+    <form class="profile-card" id="meForm">
+      <button class="x" id="meClose" type="button" aria-label="Close">✕</button>
+      <h2>My profile</h2>
+      <p class="p-meta">Classmates see this when they click your pal on campus.</p>
+      <label>Section
+        <input id="mSection" maxlength="24" autocomplete="off" placeholder="CSE · Section A">
+      </label>
+      <label>About me
+        <textarea id="mAbout" maxlength="180" rows="3" placeholder="Second year, caffeine powered, always at the canteen."></textarea>
+      </label>
+      <label>Instagram (optional)
+        <input id="mInsta" maxlength="40" autocomplete="off" placeholder="yourhandle">
+      </label>
+      <p class="err" id="meErr" role="alert"></p>
+      <div class="btns"><button type="button" id="meCancel">Cancel</button><button class="go" type="submit">Save profile</button></div>
+    </form>
+  </div>
+
+  <div id="toast" class="toast hide" role="status"></div>
+
+</main>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
