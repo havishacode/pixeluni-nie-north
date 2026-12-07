@@ -1,3 +1,4 @@
+import { fullscreenOn, toggleFullscreen } from "./fullscreen.js";
 import { drawSprite } from "./pixels.js";
 import { drawOutside, drawInterior, WORLD, INSIDE_WORLD } from "./campus.js";
 
@@ -131,10 +132,16 @@ export class Campus {
       this.night = !this.night;
       document.getElementById("light").textContent = this.night ? "☾" : "☼";
     };
-    document.getElementById("fullscreen").onclick = () => {
-      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
-      else document.exitFullscreen?.();
-    };
+    const fsBtn = document.getElementById("fullscreen");
+    if (fsBtn) {
+      fsBtn.onclick = () => {
+        toggleFullscreen();
+        setTimeout(() => {
+          this.fit();
+          fsBtn.setAttribute("aria-label", fullscreenOn() ? "Exit fullscreen" : "Toggle fullscreen");
+        }, 120);
+      };
+    }
     document.getElementById("music").onclick = () => this.toggleMusic();
   }
 
@@ -148,6 +155,8 @@ export class Campus {
     document.getElementById("badge").innerHTML = this.mode === "inside"
       ? "DAY 01 &nbsp;·&nbsp; <b>COURTYARD</b>"
       : "DAY 01 &nbsp;·&nbsp; <b>CAMPUS</b>";
+    const gate = document.getElementById("gate");
+    if (gate) gate.classList.toggle("hide", this.mode !== "inside");
   }
 
   toggleMusic() {

@@ -1,8 +1,10 @@
 import "./style.css";
 import { initCreator } from "./creator.js";
+import { fullscreenOn, requestFullscreen } from "./fullscreen.js";
 import { Campus } from "./game.js";
 import { startFloaties } from "./landing.js";
 import { initSocial } from "./social-ui.js";
+import { initSus } from "./sus.js";
 import * as store from "./store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -22,6 +24,37 @@ function toast(text) {
   box.classList.remove("hide");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => box.classList.add("hide"), 2400);
+}
+
+/* ---------------- desktop / mobile play mode ---------------- */
+const MODE_KEY = "pixeluni-play-mode";
+let playMode = "desktop";
+
+function guessMode() {
+  return window.matchMedia("(pointer: coarse)").matches && window.innerWidth < 900 ? "mobile" : "desktop";
+}
+
+function setPlayMode(mode, { save = true, goFull = false } = {}) {
+  playMode = mode === "mobile" ? "mobile" : "desktop";
+  document.body.classList.toggle("mobile-ui", playMode === "mobile");
+  const desk = $("modeDesk");
+  const mob = $("modeMob");
+  if (desk) desk.classList.toggle("on", playMode === "desktop");
+  if (mob) mob.classList.toggle("on", playMode === "mobile");
+  if ($("modeNote")) {
+    $("modeNote").textContent =
+      playMode === "mobile"
+        ? "Mobile mode: big touch buttons, fullscreen in portrait or landscape."
+        : "Pick Mobile for big touch controls and fullscreen.";
+  }
+  if (save) {
+    try {
+      localStorage.setItem(MODE_KEY, playMode);
+    } catch {
+      /* private mode */
+    }
+  }
+  if (goFull && playMode === "mobile") requestFullscreen();
 }
 
 function paintWho(person) {
@@ -93,6 +126,9 @@ async function enterCampus() {
   creator.open(look || undefined, { skipPicker: Boolean(look) });
   if (!look) show("vStart");
 }
+
+$("modeDesk").onclick = () => setPlayMode("desktop");
+$("modeMob").onclick = () => setPlayMode("mobile", { goFull: true });
 
 $("login").onclick = () => {
   pendingEmail = "";
@@ -187,6 +223,7 @@ const campus = new Campus($("game"), {
 creator = initCreator({
   show,
   onPlay: async (look) => {
+    if (playMode === "mobile" && !fullscreenOn()) requestFullscreen();
     await store.saveLook(look);
     campus.setLook(look);
     show("vGame");
@@ -197,6 +234,21 @@ creator = initCreator({
 
 socialUI = initSocial({ toast, onPeople: (list) => campus.setPeople(list) });
 campus.onPerson = (id) => socialUI.openProfile(id);
+
+const sus = initSus({
+  onOpen: () => campus.stop(),
+  onClose: () => {
+    show("vGame");
+    campus.start();
+  },
+});
+
+$("gate").onclick = async () => {
+  if (playMode === "mobile" && !fullscreenOn()) requestFullscreen();
+  const person = await store.me();
+  if (!person) return;
+  sus.open({ name: person.name || person.look?.name || "You", look: person.look || null });
+};
 
 document.querySelectorAll("[data-out]").forEach((b) => {
   b.onclick = async () => {
@@ -211,6 +263,19 @@ document.querySelectorAll("[data-out]").forEach((b) => {
 /* ---------------- boot ---------------- */
 startFloaties($("floaties"));
 setAuthMode(authMode);
+
+let savedMode = "";
+try {
+  savedMode = localStorage.getItem(MODE_KEY) || "";
+} catch {
+  /* private mode */
+}
+setPlayMode(savedMode || guessMode(), { save: false });
+window.addEventListener("resize", () => {
+  if (!document.body.classList.contains("mobile-ui")) return;
+  // Keep the page sized to the visible viewport as Chrome hides/shows its toolbar.
+  document.documentElement.style.setProperty("--vh", window.innerHeight * 0.01 + "px");
+});
 
 (async () => {
   const person = await store.me();

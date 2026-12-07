@@ -22,6 +22,7 @@ export function initSocial({ toast, onPeople } = {}) {
   let state = { online: [], following: [], friends: [], incoming: [] };
   let chatWith = null;
   let chatMessages = [];
+  let feedPosts = [];
   let timer = 0;
 
   const overlays = () => Array.from(document.querySelectorAll(".overlay")).filter((n) => !n.classList.contains("hide"));
@@ -38,12 +39,15 @@ export function initSocial({ toast, onPeople } = {}) {
     if (onPeople) onPeople(state.online.map((p) => ({ email: p.id, name: p.name, look: p.look })));
   }
 
+  const blogOpen = () => $("blogPanel") && !$("blogPanel").classList.contains("hide");
+
   async function refresh() {
     state = await store.snapshot();
     me = state.me;
     publish();
     if (!$("social").classList.contains("hide")) renderPeople();
     if (chatWith) await loadThread();
+    if (blogOpen()) await loadFeed();
   }
 
   /* ---------------- people panel ---------------- */
@@ -205,6 +209,105 @@ export function initSocial({ toast, onPeople } = {}) {
     if (input && !$("chatForm").classList.contains("hide")) input.focus();
   }
 
+  /* ---------------- blog ---------------- */
+  function timeAgo(at) {
+    const mins = Math.max(0, Math.round((Date.now() - at) / 60000));
+    if (mins < 1) return "just now";
+    if (mins < 60) return mins + "m ago";
+    const hours = Math.round(mins / 60);
+    if (hours < 24) return hours + "h ago";
+    return Math.round(hours / 24) + "d ago";
+  }
+
+  function avatarFor(person, w, h) {
+    const cv = el("canvas");
+    cv.width = w;
+    cv.height = h;
+    paintAvatar(cv, person.look);
+    return cv;
+  }
+
+  async function loadFeed() {
+    feedPosts = await store.feed();
+    renderFeed();
+  }
+
+  function renderFeed() {
+    const list = $("blogFeed");
+    if (!list) return;
+    const typed = document.activeElement;
+    const typing = typed && (typed.tagName === "INPUT" || typed.tagName === "TEXTAREA") && list.contains(typed);
+    if (typing) return;
+    list.innerHTML = "";
+
+    if (!feedPosts.length) {
+      list.appendChild(el("p", "people-empty", "Nothing here yet. Be the first to post something for the campus."));
+      return;
+    }
+
+    feedPosts.forEach((post) => {
+      const card = el("article", "post");
+      const head = el("div", "post-head");
+      head.appendChild(avatarFor(post, 32, 36));
+      const who = el("div", "post-who");
+      const name = el("b", "", post.name);
+      name.onclick = () => openProfile(post.author);
+      who.appendChild(name);
+      who.appendChild(el("small", "", [post.section, timeAgo(post.at)].filter(Boolean).join(" · ")));
+      head.appendChild(who);
+      card.appendChild(head);
+
+      card.appendChild(el("p", "post-body", post.body));
+
+      const thread = el("div", "comments");
+      post.comments.forEach((c) => {
+        const row = el("div", "comment");
+        const cname = el("b", "", c.name);
+        cname.onclick = () => openProfile(c.author);
+        row.appendChild(cname);
+        row.appendChild(el("span", "", c.body));
+        thread.appendChild(row);
+      });
+      card.appendChild(thread);
+
+      const form = el("form", "comment-form");
+      const input = el("input");
+      input.type = "text";
+      input.maxLength = 280;
+      input.placeholder = "Reply with a comment…";
+      input.setAttribute("aria-label", "Comment on " + post.name + "'s post");
+      form.appendChild(input);
+      const send = el("button", "mini", "Reply");
+      send.type = "submit";
+      form.appendChild(send);
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const text = input.value;
+        if (!text.trim()) return;
+        const ok = await store.createComment(post.id, text);
+        if (!ok) {
+          toast && toast("Comment did not send. Try again.");
+          return;
+        }
+        await loadFeed();
+      };
+      card.appendChild(form);
+      list.appendChild(card);
+    });
+  }
+
+  async function openBlog() {
+    $("blogPanel").classList.remove("hide");
+    await loadFeed();
+    $("blogFeed").scrollTop = 0;
+  }
+
+  function updateBlogCount() {
+    const text = $("blogText");
+    const label = $("blogCount");
+    if (text && label) label.textContent = text.value.length + "/400";
+  }
+
   /* ---------------- profiles ---------------- */
   async function openProfile(id, mine = false) {
     if (!me) return;
@@ -213,6 +316,13 @@ export function initSocial({ toast, onPeople } = {}) {
     paintAvatar($("profileAvatar"), person.look);
     $("pName").textContent = person.name + (mine || id === me.id ? " (you)" : "");
     $("pMeta").textContent = [person.usn ? "USN " + person.usn : "", person.email || ""].filter(Boolean).join(" · ");
+    const friends = $("pFriends");
+    if (friends) {
+      friends.textContent = "…";
+      store.friendCount(id).then((count) => {
+        friends.textContent = count === 0 ? "No friends yet" : count + (count === 1 ? " friend" : " friends");
+      });
+    }
     $("pSection").textContent = person.section || "Section not set yet";
     $("pAbout").textContent =
       person.about || (mine || id === me.id ? "Tell classmates a bit about yourself." : "This pal has not written an about me yet.");
@@ -314,6 +424,31 @@ export function initSocial({ toast, onPeople } = {}) {
       }
     });
 
+    $("blog").onclick = () => {
+      if (!me) return;
+      openBlog();
+    };
+    $("blogClose").onclick = () => $("blogPanel").classList.add("hide");
+    $("blogPanel").addEventListener("click", (e) => {
+      if (e.target === $("blogPanel")) $("blogPanel").classList.add("hide");
+    });
+    $("blogText").addEventListener("input", updateBlogCount);
+    $("blogForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const input = $("blogText");
+      const text = input.value;
+      if (!text.trim()) return;
+      const ok = await store.createPost(text);
+      if (!ok) {
+        toast && toast("Post did not send. Try again.");
+        return;
+      }
+      input.value = "";
+      updateBlogCount();
+      await loadFeed();
+      toast && toast("Posted to the campus blog");
+    };
+
     $("me").onclick = () => openProfile(me && me.id, true);
     $("profileClose").onclick = () => $("profile").classList.add("hide");
     $("profile").addEventListener("click", (e) => {
@@ -390,6 +525,7 @@ export function initSocial({ toast, onPeople } = {}) {
     $("social").classList.add("hide");
     $("profile").classList.add("hide");
     $("editMe").classList.add("hide");
+    $("blogPanel").classList.add("hide");
     $("friends").classList.remove("on");
   }
 

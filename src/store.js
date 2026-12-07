@@ -152,6 +152,33 @@ export async function sendMessage(id, text) {
   return local.sendMessage(session.email, id, text);
 }
 
+/* ---------------- blog ---------------- */
+export async function feed() {
+  if (hosted) return backend.feed();
+  const session = accounts.session();
+  if (!session) return [];
+  return local.feed();
+}
+
+export async function createPost(text) {
+  if (hosted) return backend.createPost(text);
+  const session = accounts.session();
+  if (!session) return false;
+  return local.createPost(session.email, text);
+}
+
+export async function createComment(postId, text) {
+  if (hosted) return backend.createComment(postId, text);
+  const session = accounts.session();
+  if (!session) return false;
+  return local.createComment(session.email, postId, text);
+}
+
+export async function friendCount(id) {
+  if (hosted) return backend.friendCount(id);
+  return local.friends(id).length;
+}
+
 /* ---------------- presence + live updates ---------------- */
 let beat = 0;
 

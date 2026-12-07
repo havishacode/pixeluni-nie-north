@@ -11,6 +11,8 @@ const K = {
   follows: "pixeluni.follows.v1",
   friends: "pixeluni.friends.v1",
   chat: "pixeluni.chat.v1",
+  posts: "pixeluni.posts.v1",
+  comments: "pixeluni.comments.v1",
 };
 
 export const ONLINE_MS = 45000;
@@ -248,4 +250,58 @@ export function sendMessage(me, email, text) {
 
 export function unreadCount(me, email) {
   return thread(me, email).filter((m) => m.from !== me).length;
+}
+
+/* ---------------- blog ---------------- */
+function posts() {
+  const list = read(K.posts, []);
+  return Array.isArray(list) ? list : [];
+}
+
+function comments() {
+  const list = read(K.comments, []);
+  return Array.isArray(list) ? list : [];
+}
+
+const authorOf = (email) => {
+  const p = profile(email);
+  return { author: email, name: p.name, look: p.look, section: p.section };
+};
+
+export function feed() {
+  const all = comments();
+  return posts()
+    .slice()
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 60)
+    .map((post) => ({
+      id: post.id,
+      body: post.body,
+      at: post.at,
+      ...authorOf(post.author),
+      comments: all
+        .filter((c) => c.post === post.id)
+        .sort((a, b) => a.at - b.at)
+        .map((c) => ({ id: c.id, body: c.body, at: c.at, ...authorOf(c.author) })),
+    }));
+}
+
+export function createPost(me, text) {
+  const body = String(text || "").trim().slice(0, 400);
+  if (!body) return false;
+  const list = posts();
+  list.unshift({ id: "p" + Date.now() + Math.random().toString(36).slice(2, 6), author: me, body, at: Date.now() });
+  write(K.posts, list.slice(0, 200));
+  emit();
+  return true;
+}
+
+export function createComment(me, postId, text) {
+  const body = String(text || "").trim().slice(0, 280);
+  if (!body) return false;
+  const list = comments();
+  list.push({ id: "c" + Date.now() + Math.random().toString(36).slice(2, 6), post: postId, author: me, body, at: Date.now() });
+  write(K.comments, list.slice(-800));
+  emit();
+  return true;
 }

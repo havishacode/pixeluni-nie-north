@@ -306,6 +306,88 @@ export async function sendMessage(id, text) {
   return !error;
 }
 
+/* ---------------- blog ---------------- */
+export async function feed() {
+  const { data: rows, error } = await db
+    .from("posts")
+    .select("id, author, body, created_at")
+    .order("created_at", { ascending: false })
+    .limit(60);
+  if (error || !rows || !rows.length) return [];
+
+  const ids = rows.map((row) => row.id);
+  const [commentsRes, profsRes] = await Promise.all([
+    db
+      .from("post_comments")
+      .select("id, post_id, author, body, created_at")
+      .in("post_id", ids)
+      .order("created_at", { ascending: true })
+      .limit(400),
+    db.from("profiles").select("id, username, section, look"),
+  ]);
+
+  const people = new Map();
+  (profsRes.data || []).forEach((p) => people.set(p.id, p));
+  const who = (id) => {
+    const p = people.get(id);
+    return { name: (p && p.username) || "Student", look: (p && p.look) || null, section: (p && p.section) || "" };
+  };
+
+  const byId = new Map();
+  const posts = rows.map((row) => {
+    const post = {
+      id: row.id,
+      author: row.author,
+      body: row.body,
+      at: Date.parse(row.created_at),
+      ...who(row.author),
+      comments: [],
+    };
+    byId.set(post.id, post);
+    return post;
+  });
+
+  (commentsRes.data || []).forEach((row) => {
+    const post = byId.get(row.post_id);
+    if (!post) return;
+    post.comments.push({
+      id: row.id,
+      author: row.author,
+      body: row.body,
+      at: Date.parse(row.created_at),
+      ...who(row.author),
+    });
+  });
+
+  return posts;
+}
+
+export async function createPost(text) {
+  const self = await me();
+  if (!self) return false;
+  const body = String(text || "").trim().slice(0, 400);
+  if (!body) return false;
+  const { error } = await db.from("posts").insert({ author: self.id, body });
+  notify();
+  return !error;
+}
+
+export async function createComment(postId, text) {
+  const self = await me();
+  if (!self) return false;
+  const body = String(text || "").trim().slice(0, 280);
+  if (!body) return false;
+  const { error } = await db.from("post_comments").insert({ post_id: postId, author: self.id, body });
+  notify();
+  return !error;
+}
+
+export async function friendCount(id) {
+  const { data, error } = await db.rpc("friend_count", { who: id });
+  if (error) return 0;
+  return Number(data) || 0;
+}
+
 /* ---------------- presence ---------------- */
 let channel = null;
 
@@ -326,6 +408,8 @@ export async function startPresence(self) {
   channel.on("presence", { event: "join" }, () => notify());
   channel.on("presence", { event: "leave" }, () => notify());
   channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => notify());
+  channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "posts" }, () => notify());
+  channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "post_comments" }, () => notify());
   await channel.subscribe((status) => {
     if (status === "SUBSCRIBED") {
       channel.track({

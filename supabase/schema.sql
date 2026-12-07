@@ -198,3 +198,92 @@ drop trigger if exists on_auth_student_created on auth.users;
 create trigger on_auth_student_created
   after insert on auth.users
   for each row execute function public.handle_new_student();
+
+-- ---------------------------------------------------------------------------
+-- 6. blog site: any signed-in student posts, any signed-in student comments
+-- ---------------------------------------------------------------------------
+create table if not exists public.posts (
+  id bigint generated always as identity primary key,
+  author uuid not null references public.profiles(id) on delete cascade,
+  body text not null check (char_length(body) between 1 and 400),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists posts_recent on public.posts (created_at desc);
+
+alter table public.posts enable row level security;
+
+drop policy if exists "posts are readable by signed-in students" on public.posts;
+create policy "posts are readable by signed-in students"
+  on public.posts for select to authenticated using (true);
+
+drop policy if exists "post as yourself" on public.posts;
+create policy "post as yourself"
+  on public.posts for insert to authenticated with check (author = auth.uid());
+
+drop policy if exists "delete your own posts" on public.posts;
+create policy "delete your own posts"
+  on public.posts for delete to authenticated using (author = auth.uid());
+
+create table if not exists public.post_comments (
+  id bigint generated always as identity primary key,
+  post_id bigint not null references public.posts(id) on delete cascade,
+  author uuid not null references public.profiles(id) on delete cascade,
+  body text not null check (char_length(body) between 1 and 280),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists post_comments_thread on public.post_comments (post_id, created_at);
+
+alter table public.post_comments enable row level security;
+
+drop policy if exists "comments are readable by signed-in students" on public.post_comments;
+create policy "comments are readable by signed-in students"
+  on public.post_comments for select to authenticated using (true);
+
+drop policy if exists "comment as yourself" on public.post_comments;
+create policy "comment as yourself"
+  on public.post_comments for insert to authenticated with check (author = auth.uid());
+
+drop policy if exists "delete your own comments" on public.post_comments;
+create policy "delete your own comments"
+  on public.post_comments for delete to authenticated using (author = auth.uid());
+
+-- live blog: the browser subscribes to new posts and comments as they happen
+do $$
+begin
+  alter publication supabase_realtime add table public.posts;
+exception
+  when duplicate_object then null;
+  when undefined_object then null;
+end $$;
+
+do $$
+begin
+  alter publication supabase_realtime add table public.post_comments;
+exception
+  when duplicate_object then null;
+  when undefined_object then null;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- 7. friend count: a public number without exposing who is friends with whom
+--
+-- The friendships policy only lets a student read their own rows, so a profile
+-- page cannot count somebody else's friends directly. This runs as the owner
+-- and returns nothing but the total.
+-- ---------------------------------------------------------------------------
+create or replace function public.friend_count(who uuid)
+returns integer
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select count(*)::int
+  from public.friendships f
+  where f.status = 'accepted'
+    and (f.requester = who or f.addressee = who);
+$$;
+
+grant execute on function public.friend_count(uuid) to authenticated;

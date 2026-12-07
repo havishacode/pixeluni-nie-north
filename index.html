@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#a6d5f1">
+<meta name="mobile-web-app-capable" content="yes">
 <title>PixelUni — NIE North</title>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 </head>
@@ -16,6 +18,11 @@
       <p class="eyebrow">✦ NIE campus, pixel edition</p>
       <h1 class="hero-title">PixelUni <span>NIE North</span></h1>
       <p class="hero-sub">Roam the campus as your own pixel pal.</p>
+      <div class="playmode" role="group" aria-label="Choose how you want to play">
+        <button type="button" class="mode on" id="modeDesk">🖥️ Desktop</button>
+        <button type="button" class="mode" id="modeMob">📱 Mobile</button>
+      </div>
+      <p class="mode-note" id="modeNote">Pick Mobile for big touch controls and fullscreen.</p>
       <button id="login" class="cta">Login with your username or USN</button>
       <p class="fine">College email ending in <b>@nie.ac.in</b> required</p>
     </div>
@@ -81,7 +88,6 @@
 
   <!-- 4. campus -->
   <section id="vGame" class="screen hide game-frame">
-    <header class="top"><div><div class="eyebrow">✦ NIE North, pixel edition</div><h1 class="title">PixelUni</h1></div></header>
     <div class="view" id="view">
       <canvas id="game" width="480" height="240" aria-label="Scrollable pixel art campus and courtyard"></canvas>
       <div class="badge" id="badge">DAY 01 &nbsp;·&nbsp; <b>CAMPUS</b></div>
@@ -94,6 +100,8 @@
         <button class="icon" id="me" aria-label="My profile" title="My profile">☺</button>
         <button class="icon" id="fullscreen" aria-label="Toggle fullscreen" title="Toggle fullscreen">⛶</button>
       </div>
+      <button id="gate" class="gate hide" aria-label="Enter Station Sus">🚀 ENTER STATION SUS</button>
+      <button id="blog" class="blogbar" aria-label="Open the campus blog site">✎ BLOG SITE</button>
       <div class="mobile"><button class="pill" data-key="left">◀</button><button class="pill jump" data-key="jump">JUMP</button><button class="pill" data-key="right">▶</button></div>
       <div class="caption"><span class="controls"><span class="key">←</span><span class="key">→</span> walk &nbsp; <span class="key">SPACE</span> jump &nbsp; <span class="key">E</span> enter / exit</span></div>
     </div>
@@ -121,6 +129,24 @@
     </div>
   </div>
 
+  <!-- campus blog: anyone posts, anyone comments -->
+  <div id="blogPanel" class="overlay hide">
+    <div class="sheet blog-sheet">
+      <header class="sheet-head">
+        <h2>Blog site</h2>
+        <button class="x" id="blogClose" aria-label="Close">✕</button>
+      </header>
+      <form class="blog-compose" id="blogForm">
+        <textarea id="blogText" maxlength="400" rows="2" placeholder="Ask the campus something, drop a thought or an emoji…" aria-label="Write a post"></textarea>
+        <div class="blog-send">
+          <small id="blogCount">0/400</small>
+          <button class="go" type="submit">Post</button>
+        </div>
+      </form>
+      <div class="blog-feed" id="blogFeed"></div>
+    </div>
+  </div>
+
   <!-- someone's profile -->
   <div id="profile" class="overlay hide">
     <div class="profile-card">
@@ -128,6 +154,7 @@
       <canvas id="profileAvatar" width="96" height="108" aria-label="Player avatar"></canvas>
       <h2 id="pName">Student</h2>
       <p class="p-meta" id="pMeta"></p>
+      <p class="p-count" id="pFriends"></p>
       <p class="p-line" id="pSection"></p>
       <p class="p-bio" id="pAbout"></p>
       <a class="p-insta hide" id="pInsta" target="_blank" rel="noopener noreferrer"></a>
@@ -154,6 +181,8 @@
       <div class="btns"><button type="button" id="meCancel">Cancel</button><button class="go" type="submit">Save profile</button></div>
     </form>
   </div>
+
+  <div id="susHost"></div>
 
   <div id="toast" class="toast hide" role="status"></div>
 
