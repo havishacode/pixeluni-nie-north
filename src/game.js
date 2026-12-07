@@ -157,6 +157,8 @@ export class Campus {
       : "DAY 01 &nbsp;·&nbsp; <b>CAMPUS</b>";
     const gate = document.getElementById("gate");
     if (gate) gate.classList.toggle("hide", this.mode !== "inside");
+    const runGate = document.getElementById("runGate");
+    if (runGate) runGate.classList.toggle("hide", this.mode !== "inside");
   }
 
   toggleMusic() {

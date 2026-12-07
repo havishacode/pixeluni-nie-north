@@ -259,6 +259,24 @@ export function initSocial({ toast, onPeople } = {}) {
 
       card.appendChild(el("p", "post-body", post.body));
 
+      const actions = el("div", "post-actions");
+      const vote = el("button", "vote" + (post.voted ? " on" : ""), "▲ " + (post.votes || 0));
+      vote.type = "button";
+      vote.setAttribute("aria-pressed", post.voted ? "true" : "false");
+      vote.title = post.voted ? "Take back your upvote" : "Upvote this post";
+      vote.setAttribute("aria-label", (post.voted ? "Remove upvote from " : "Upvote ") + post.name + "'s post, " + (post.votes || 0) + " upvotes");
+      vote.onclick = async () => {
+        const res = await store.toggleVote(post.id);
+        if (!res || !res.ok) {
+          toast && toast("Upvote did not save. Try again.");
+          return;
+        }
+        await loadFeed();
+      };
+      actions.appendChild(vote);
+      actions.appendChild(el("small", "", (post.votes || 0) === 1 ? "1 upvote" : (post.votes || 0) + " upvotes"));
+      card.appendChild(actions);
+
       const thread = el("div", "comments");
       post.comments.forEach((c) => {
         const row = el("div", "comment");

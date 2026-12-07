@@ -287,3 +287,38 @@ as $$
 $$;
 
 grant execute on function public.friend_count(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 8. blog upvotes: one upvote per student per post, click again to take it back
+-- ---------------------------------------------------------------------------
+create table if not exists public.post_votes (
+  post_id bigint not null references public.posts(id) on delete cascade,
+  voter uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (post_id, voter)
+);
+
+create index if not exists post_votes_post on public.post_votes (post_id);
+
+alter table public.post_votes enable row level security;
+
+drop policy if exists "votes are readable by signed-in students" on public.post_votes;
+create policy "votes are readable by signed-in students"
+  on public.post_votes for select to authenticated using (true);
+
+drop policy if exists "vote as yourself" on public.post_votes;
+create policy "vote as yourself"
+  on public.post_votes for insert to authenticated with check (voter = auth.uid());
+
+drop policy if exists "remove your own vote" on public.post_votes;
+create policy "remove your own vote"
+  on public.post_votes for delete to authenticated using (voter = auth.uid());
+
+-- live upvote counts: new votes arrive in the blog feed as they happen
+do $$
+begin
+  alter publication supabase_realtime add table public.post_votes;
+exception
+  when duplicate_object then null;
+  when undefined_object then null;
+end $$;

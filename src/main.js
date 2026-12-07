@@ -5,6 +5,7 @@ import { Campus } from "./game.js";
 import { startFloaties } from "./landing.js";
 import { initSocial } from "./social-ui.js";
 import { initSus } from "./sus.js";
+import { initCollegeRun } from "./collegerun.js";
 import * as store from "./store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -248,6 +249,21 @@ $("gate").onclick = async () => {
   const person = await store.me();
   if (!person) return;
   sus.open({ name: person.name || person.look?.name || "You", look: person.look || null });
+};
+
+const collegeRun = initCollegeRun({
+  onOpen: () => campus.stop(),
+  onClose: () => {
+    show("vGame");
+    campus.start();
+  },
+});
+
+$("runGate").onclick = async () => {
+  if (playMode === "mobile" && !fullscreenOn()) requestFullscreen();
+  const person = await store.me();
+  if (!person) return;
+  collegeRun.open({ name: person.name || person.look?.name || "You", look: person.look || null });
 };
 
 document.querySelectorAll("[data-out]").forEach((b) => {

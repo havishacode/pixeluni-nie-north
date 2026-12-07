@@ -13,6 +13,7 @@ const K = {
   chat: "pixeluni.chat.v1",
   posts: "pixeluni.posts.v1",
   comments: "pixeluni.comments.v1",
+  votes: "pixeluni.votes.v1",
 };
 
 export const ONLINE_MS = 45000;
@@ -268,7 +269,30 @@ const authorOf = (email) => {
   return { author: email, name: p.name, look: p.look, section: p.section };
 };
 
-export function feed() {
+function votes() {
+  const list = read(K.votes, []);
+  return Array.isArray(list) ? list : [];
+}
+
+export function voteCount(postId) {
+  return votes().filter((v) => v.post === postId).length;
+}
+
+export function hasVoted(me, postId) {
+  return votes().some((v) => v.post === postId && v.by === me);
+}
+
+export function toggleVote(me, postId) {
+  const list = votes();
+  const at = list.findIndex((v) => v.post === postId && v.by === me);
+  if (at === -1) list.push({ post: postId, by: me, at: Date.now() });
+  else list.splice(at, 1);
+  write(K.votes, list.slice(-4000));
+  emit();
+  return at === -1;
+}
+
+export function feed(me = null) {
   const all = comments();
   return posts()
     .slice()
@@ -279,6 +303,8 @@ export function feed() {
       body: post.body,
       at: post.at,
       ...authorOf(post.author),
+      votes: voteCount(post.id),
+      voted: me ? hasVoted(me, post.id) : false,
       comments: all
         .filter((c) => c.post === post.id)
         .sort((a, b) => a.at - b.at)

@@ -157,7 +157,15 @@ export async function feed() {
   if (hosted) return backend.feed();
   const session = accounts.session();
   if (!session) return [];
-  return local.feed();
+  return local.feed(session.email);
+}
+
+export async function toggleVote(postId) {
+  if (hosted) return backend.toggleVote(postId);
+  const session = accounts.session();
+  if (!session) return { ok: false };
+  local.toggleVote(session.email, postId);
+  return { ok: true };
 }
 
 export async function createPost(text) {

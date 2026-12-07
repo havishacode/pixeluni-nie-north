@@ -402,6 +402,15 @@ input[type="text"] { font: inherit; color: var(--ink); background: var(--btn); b
 .post-who b:hover { color: var(--acc); }
 .post-who small { color: var(--mute); font-size: 11px; }
 .post-body { font-size: 14px; margin: 9px 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.post-actions { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; }
+.post-actions small { color: var(--mute); font-size: 11px; }
+.vote {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12px; font-weight: 800; color: var(--mute);
+  padding: 4px 10px; border-radius: 10px;
+}
+.vote:hover { color: var(--acc); }
+.vote.on { color: var(--acc); background: var(--panel); border-color: var(--acc); box-shadow: 0 0 0 2px var(--acc); }
 .comments { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
 .comment { font-size: 12px; background: var(--btn); border-radius: 9px; padding: 6px 9px; overflow-wrap: anywhere; }
 .comment b { cursor: pointer; margin-right: 6px; }
@@ -412,6 +421,73 @@ input[type="text"] { font: inherit; color: var(--ink); background: var(--btn); b
 
 @media (max-width: 650px) {
   .blogbar { bottom: 8px; font-size: 9px; padding: 6px 9px; }
+  .vote { padding: 4px 8px; }
 }
+
+/* ---------- college run gate (inside, next to Station Sus) ---------- */
+.run-gate { bottom: 100px; background: #ffe4a6; }
+.mobile-ui .run-gate {
+  left: calc(10px + env(safe-area-inset-left, 0px));
+  bottom: calc(170px + env(safe-area-inset-bottom, 0px));
+  font-size: 11px; padding: 10px 12px;
+}
+@media (max-width: 650px) {
+  .run-gate { bottom: 78px; font-size: 9px; padding: 6px 9px; }
+}
+
+/* ---------- college run ---------- */
+.run-shell {
+  width: min(700px, 100%); max-height: min(94vh, 780px); overflow: auto;
+  background: #1b2138; color: #f1f4ff; border: 4px solid #0a0f1f; border-radius: 18px;
+  box-shadow: 6px 7px 0 #0a0f1f; padding: 16px;
+}
+.run-pane { display: block; }
+.run-title { font: 20px/1.4 "Press Start 2P", ui-monospace, monospace; color: #ffe066; text-align: center; margin: 4px 0 6px; text-shadow: 3px 3px 0 #6b4a12; }
+.run-tag { text-align: center; color: #a8b3d9; margin: 0 0 14px; font-size: 13px; }
+.run-rules { background: #232a48; border: 3px solid #3a4570; border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; font-size: 13px; }
+.run-rules p { margin: 6px 0; }
+.run-rules b { color: #ffd23f; }
+.run-best { text-align: center; color: #9fb0dc; font-size: 12px; margin: 0 0 12px; }
+.run-start { width: 100%; padding: 16px; font-size: 16px; font-weight: 900; background: #ff8a3d; color: #fff; border: 3px solid #ff8a3d; border-radius: 12px; box-shadow: 0 4px 0 #a04f16; cursor: pointer; }
+.run-link { display: block; margin: 10px auto 0; background: none; border: 0; color: #a8b3d9; text-decoration: underline; font-size: 12px; cursor: pointer; }
+
+.run-hud { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.run-lives { font-size: 16px; letter-spacing: 2px; color: #ff5d73; }
+.run-timewrap { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.run-timebar { flex: 1; height: 14px; border: 3px solid #3a4570; border-radius: 6px; background: #232a48; overflow: hidden; }
+.run-timebar i { display: block; height: 100%; width: 100%; background: #4cc36b; transition: width .12s linear; }
+.run-timebar i.gold { background: #ffd23f; }
+#runClock { font: 12px/1 "Press Start 2P", ui-monospace, monospace; color: #f1f4ff; min-width: 64px; text-align: right; }
+.run-mini { background: #232a48; border: 2px solid #3a4570; color: #f1f4ff; border-radius: 7px; padding: 5px 9px; font-size: 11px; font-weight: 800; cursor: pointer; }
+.run-stage { position: relative; min-width: 0; max-width: 100%; border: 4px solid #3a4570; border-radius: 10px; overflow: hidden; background: #0a0f1f; touch-action: none; }
+#runCv { width: 100%; max-width: 100%; height: auto; display: block; touch-action: none; }
+.run-banner { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: #0a0f1fee; border: 2px solid #ffd23f; color: #ffe066; font: 9px/1.6 "Press Start 2P", ui-monospace, monospace; padding: 8px 12px; border-radius: 8px; text-align: center; max-width: 92%; z-index: 5; pointer-events: none; }
+.run-ov { position: absolute; inset: 0; background: #0a0f1fe6; display: flex; align-items: center; justify-content: center; padding: 12px; overflow: auto; z-index: 4; }
+.run-modal { background: #232a48; border: 3px solid #3a4570; border-radius: 12px; padding: 16px; width: 100%; max-width: 380px; text-align: center; }
+.run-modal h2 { font: 12px/1.7 "Press Start 2P", ui-monospace, monospace; margin: 0 0 10px; color: #ffd23f; }
+.run-modal p { font-size: 13px; margin: 6px 0; color: #dfe5ff; }
+.run-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; font-size: 12px; color: #a8b3d9; }
+.run-stats b { display: block; font-size: 15px; color: #fff; }
+.run-record { color: #4cc36b; font-weight: 900; }
+.run-ctl { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.run-ctl button { min-width: 74px; padding: 12px; font-size: 18px; font-weight: 900; background: #232a48; border: 3px solid #3a4570; color: #f1f4ff; border-radius: 10px; touch-action: none; cursor: pointer; }
+.run-tip { font-size: 11px; color: #8f9dc9; text-transform: uppercase; letter-spacing: .1em; text-align: center; }
+
+.mobile-ui #runOverlay { padding: 0; }
+.mobile-ui .run-shell {
+  width: 100%; height: 100vh; height: 100dvh; max-width: none; max-height: none;
+  border: 0; border-radius: 0; overflow: hidden; display: flex; flex-direction: column;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px));
+}
+.mobile-ui .run-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.mobile-ui #runMenu { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.mobile-ui #runGame { gap: 6px; }
+.mobile-ui .run-stage { flex: 0 0 auto; min-height: 0; display: flex; align-items: center; justify-content: center; margin: auto 0; }
+.mobile-ui #runCv { width: 100%; height: auto; }
+@media (orientation: landscape) {
+  .mobile-ui .run-stage { flex: 1; margin-top: 0; }
+  .mobile-ui #runCv { height: 100%; object-fit: contain; }
+}
+.mobile-ui .run-ctl button { min-width: 86px; padding: 14px; font-size: 20px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

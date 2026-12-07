@@ -308,6 +308,7 @@ export async function sendMessage(id, text) {
 
 /* ---------------- blog ---------------- */
 export async function feed() {
+  const self = await me();
   const { data: rows, error } = await db
     .from("posts")
     .select("id, author, body, created_at")
@@ -316,7 +317,7 @@ export async function feed() {
   if (error || !rows || !rows.length) return [];
 
   const ids = rows.map((row) => row.id);
-  const [commentsRes, profsRes] = await Promise.all([
+  const [commentsRes, profsRes, votesRes] = await Promise.all([
     db
       .from("post_comments")
       .select("id, post_id, author, body, created_at")
@@ -324,6 +325,7 @@ export async function feed() {
       .order("created_at", { ascending: true })
       .limit(400),
     db.from("profiles").select("id, username, section, look"),
+    db.from("post_votes").select("post_id, voter").in("post_id", ids).limit(5000),
   ]);
 
   const people = new Map();
@@ -341,10 +343,19 @@ export async function feed() {
       body: row.body,
       at: Date.parse(row.created_at),
       ...who(row.author),
+      votes: 0,
+      voted: false,
       comments: [],
     };
     byId.set(post.id, post);
     return post;
+  });
+
+  (votesRes.data || []).forEach((row) => {
+    const post = byId.get(row.post_id);
+    if (!post) return;
+    post.votes += 1;
+    if (self && row.voter === self.id) post.voted = true;
   });
 
   (commentsRes.data || []).forEach((row) => {
@@ -382,6 +393,27 @@ export async function createComment(postId, text) {
   return !error;
 }
 
+// One upvote per student per post; clicking again takes it back.
+export async function toggleVote(postId) {
+  const self = await me();
+  if (!self) return { ok: false };
+  const { data, error } = await db
+    .from("post_votes")
+    .select("post_id")
+    .eq("post_id", postId)
+    .eq("voter", self.id)
+    .maybeSingle();
+  if (error) return { ok: false };
+  if (data) {
+    const { error: delError } = await db.from("post_votes").delete().eq("post_id", postId).eq("voter", self.id);
+    notify();
+    return { ok: !delError };
+  }
+  const { error: insError } = await db.from("post_votes").insert({ post_id: postId, voter: self.id });
+  notify();
+  return { ok: !insError };
+}
+
 export async function friendCount(id) {
   const { data, error } = await db.rpc("friend_count", { who: id });
   if (error) return 0;
@@ -410,6 +442,7 @@ export async function startPresence(self) {
   channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => notify());
   channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "posts" }, () => notify());
   channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "post_comments" }, () => notify());
+  channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "post_votes" }, () => notify());
   await channel.subscribe((status) => {
     if (status === "SUBSCRIBED") {
       channel.track({
