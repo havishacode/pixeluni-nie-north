@@ -6,6 +6,8 @@ import { startFloaties } from "./landing.js";
 import { initSocial } from "./social-ui.js";
 import { initSus } from "./sus.js";
 import { initCollegeRun } from "./collegerun.js";
+import { initLudo } from "./games/ludo.js";
+import { initChess } from "./games/chess.js";
 import * as store from "./store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -264,6 +266,30 @@ $("runGate").onclick = async () => {
   const person = await store.me();
   if (!person) return;
   collegeRun.open({ name: person.name || person.look?.name || "You", look: person.look || null });
+};
+
+// Ludo and chess sit beside Station Sus in the courtyard. Both are realtime
+// tables with real students only, so they open straight into matchmaking.
+const pauseCampus = () => campus.stop();
+const resumeCampus = () => {
+  show("vGame");
+  campus.start();
+};
+const ludo = initLudo({ onOpen: pauseCampus, onClose: resumeCampus, toast });
+const chess = initChess({ onOpen: pauseCampus, onClose: resumeCampus, toast });
+
+$("ludoGate").onclick = async () => {
+  if (playMode === "mobile" && !fullscreenOn()) requestFullscreen();
+  const person = await store.me();
+  if (!person) return;
+  ludo.open(person);
+};
+
+$("chessGate").onclick = async () => {
+  if (playMode === "mobile" && !fullscreenOn()) requestFullscreen();
+  const person = await store.me();
+  if (!person) return;
+  chess.open(person);
 };
 
 document.querySelectorAll("[data-out]").forEach((b) => {

@@ -187,6 +187,28 @@ export async function friendCount(id) {
   return local.friends(id).length;
 }
 
+/* ---------------- notifications ---------------- */
+export async function notifications() {
+  if (hosted) return backend.notifications();
+  const session = accounts.session();
+  if (!session) return [];
+  return local.notifications(session.email);
+}
+
+export async function unreadNotifications() {
+  if (hosted) return backend.unreadNotifications();
+  const session = accounts.session();
+  if (!session) return 0;
+  return local.unreadNotifications(session.email);
+}
+
+export async function markNotificationsRead() {
+  if (hosted) return backend.markNotificationsRead();
+  const session = accounts.session();
+  if (!session) return false;
+  return local.markNotificationsRead(session.email);
+}
+
 /* ---------------- presence + live updates ---------------- */
 let beat = 0;
 

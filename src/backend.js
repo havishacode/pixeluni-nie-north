@@ -317,7 +317,11 @@ export async function feed() {
   if (error || !rows || !rows.length) return [];
 
   const ids = rows.map((row) => row.id);
-  const [commentsRes, profsRes, votesRes] = await Promise.all([
+  // People you follow are shown first; the sorting happens after the rows load.
+  const followQuery = self
+    ? db.from("follows").select("following").eq("follower", self.id)
+    : Promise.resolve({ data: [] });
+  const [commentsRes, profsRes, votesRes, followRes] = await Promise.all([
     db
       .from("post_comments")
       .select("id, post_id, author, body, created_at")
@@ -326,6 +330,7 @@ export async function feed() {
       .limit(400),
     db.from("profiles").select("id, username, section, look"),
     db.from("post_votes").select("post_id, voter").in("post_id", ids).limit(5000),
+    followQuery,
   ]);
 
   const people = new Map();
@@ -369,6 +374,10 @@ export async function feed() {
       ...who(row.author),
     });
   });
+
+  const followed = new Set((followRes.data || []).map((row) => row.following));
+  const rank = (post) => (followed.has(post.author) ? 0 : 1);
+  posts.sort((a, b) => rank(a) - rank(b) || b.at - a.at);
 
   return posts;
 }
@@ -414,6 +423,70 @@ export async function toggleVote(postId) {
   return { ok: !insError };
 }
 
+/* ---------------- notifications ---------------- */
+// Rows are written by Postgres triggers (see schema.sql section 9), so every
+// student gets them even when the other person is on another device.
+export async function notifications() {
+  const self = await me();
+  if (!self) return [];
+  const { data: rows, error } = await db
+    .from("notifications")
+    .select("id, actor, kind, post_id, read_at, created_at")
+    .eq("user_id", self.id)
+    .order("created_at", { ascending: false })
+    .limit(40);
+  if (error || !rows || !rows.length) return [];
+
+  const actorIds = Array.from(new Set(rows.map((row) => row.actor)));
+  const postIds = Array.from(new Set(rows.map((row) => row.post_id).filter((id) => id !== null && id !== undefined)));
+  const [peopleRes, postsRes] = await Promise.all([
+    db.from("profiles").select("id, username, look").in("id", actorIds),
+    postIds.length
+      ? db.from("posts").select("id, body").in("id", postIds)
+      : Promise.resolve({ data: [] }),
+  ]);
+
+  const people = new Map();
+  (peopleRes.data || []).forEach((p) => people.set(p.id, p));
+  const bodies = new Map();
+  (postsRes.data || []).forEach((p) => bodies.set(String(p.id), p.body));
+
+  return rows.map((row) => {
+    const person = people.get(row.actor) || {};
+    return {
+      id: row.id,
+      kind: row.kind,
+      at: Date.parse(row.created_at),
+      read: Boolean(row.read_at),
+      post: row.post_id === null || row.post_id === undefined ? null : String(row.post_id),
+      snippet: row.post_id === null ? "" : String(bodies.get(String(row.post_id)) || "").slice(0, 80),
+      actor: { id: row.actor, name: person.username || "Student", look: person.look || null },
+    };
+  });
+}
+
+export async function unreadNotifications() {
+  const self = await me();
+  if (!self) return 0;
+  const { count, error } = await db
+    .from("notifications")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", self.id)
+    .is("read_at", null);
+  return error ? 0 : count || 0;
+}
+
+export async function markNotificationsRead() {
+  const self = await me();
+  if (!self) return false;
+  const { error } = await db
+    .from("notifications")
+    .update({ read_at: new Date().toISOString() })
+    .eq("user_id", self.id)
+    .is("read_at", null);
+  return !error;
+}
+
 export async function friendCount(id) {
   const { data, error } = await db.rpc("friend_count", { who: id });
   if (error) return 0;
@@ -443,6 +516,7 @@ export async function startPresence(self) {
   channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "posts" }, () => notify());
   channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "post_comments" }, () => notify());
   channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "post_votes" }, () => notify());
+  channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, () => notify());
   await channel.subscribe((status) => {
     if (status === "SUBSCRIBED") {
       channel.track({

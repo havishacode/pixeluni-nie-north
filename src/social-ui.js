@@ -23,6 +23,8 @@ export function initSocial({ toast, onPeople } = {}) {
   let chatWith = null;
   let chatMessages = [];
   let feedPosts = [];
+  let notifRows = [];
+  let lastUnread = 0;
   let timer = 0;
 
   const overlays = () => Array.from(document.querySelectorAll(".overlay")).filter((n) => !n.classList.contains("hide"));
@@ -48,6 +50,7 @@ export function initSocial({ toast, onPeople } = {}) {
     if (!$("social").classList.contains("hide")) renderPeople();
     if (chatWith) await loadThread();
     if (blogOpen()) await loadFeed();
+    await refreshBell();
   }
 
   /* ---------------- people panel ---------------- */
@@ -247,6 +250,7 @@ export function initSocial({ toast, onPeople } = {}) {
 
     feedPosts.forEach((post) => {
       const card = el("article", "post");
+      card.dataset.post = String(post.id);
       const head = el("div", "post-head");
       head.appendChild(avatarFor(post, 32, 36));
       const who = el("div", "post-who");
@@ -314,10 +318,100 @@ export function initSocial({ toast, onPeople } = {}) {
     });
   }
 
-  async function openBlog() {
+  async function openBlog(focus) {
     $("blogPanel").classList.remove("hide");
     await loadFeed();
     $("blogFeed").scrollTop = 0;
+    if (!focus) return;
+    const card = Array.from(document.querySelectorAll("#blogFeed .post")).find(
+      (node) => node.dataset.post === String(focus)
+    );
+    if (!card) return;
+    card.scrollIntoView({ block: "center" });
+    card.classList.add("flash");
+    setTimeout(() => card.classList.remove("flash"), 1400);
+  }
+
+  /* ---------------- notifications ---------------- */
+  function notifPhrase(n) {
+    if (n.kind === "follow") return "started following you";
+    if (n.kind === "upvote") return "upvoted your post";
+    if (n.kind === "comment") return "commented on your post";
+    if (n.kind === "post") return "posted something new";
+    return "interacted with you";
+  }
+
+  const notifIcon = (kind) =>
+    kind === "follow" ? "＋" : kind === "upvote" ? "▲" : kind === "comment" ? "💬" : "✎";
+
+  function pingTab(newest) {
+    if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    const line = newest.slice(0, 2).map((n) => n.actor.name + " " + notifPhrase(n)).join(" · ");
+    if (!line) return;
+    try {
+      new Notification("PixelUni · NIE North", { body: line, tag: "pixeluni-notifications" });
+    } catch {
+      /* some browsers refuse notifications outside a service worker */
+    }
+  }
+
+  async function refreshBell() {
+    if (!me) return;
+    const count = await store.unreadNotifications();
+    const dot = $("bellDot");
+    if (dot) dot.classList.toggle("hide", !count);
+    if (count > lastUnread && document.hidden) {
+      const items = await store.notifications();
+      pingTab(items.filter((n) => !n.read));
+    }
+    lastUnread = count;
+  }
+
+  function renderNotifications() {
+    const list = $("notifList");
+    if (!list) return;
+    list.innerHTML = "";
+    if (!notifRows.length) {
+      list.appendChild(
+        el("p", "people-empty", "Nothing yet. Upvotes, comments, new followers and posts from people you follow land here.")
+      );
+      return;
+    }
+    notifRows.forEach((n) => {
+      const row = el("button", "notif" + (n.read ? "" : " unread"));
+      row.type = "button";
+      row.appendChild(avatarFor(n.actor, 28, 32));
+      const body = el("div", "notif-body");
+      const line = el("p", "notif-line");
+      line.appendChild(el("b", "", n.actor.name));
+      line.appendChild(el("span", "", " " + notifPhrase(n)));
+      body.appendChild(line);
+      if (n.snippet && n.kind !== "follow") body.appendChild(el("small", "notif-snippet", n.snippet));
+      body.appendChild(el("small", "notif-time", timeAgo(n.at)));
+      row.appendChild(body);
+      row.appendChild(el("span", "notif-icon", notifIcon(n.kind)));
+      row.onclick = () => openNotification(n);
+      list.appendChild(row);
+    });
+  }
+
+  async function openNotifications() {
+    $("notifs").classList.remove("hide");
+    notifRows = await store.notifications();
+    renderNotifications();
+    await store.markNotificationsRead();
+    lastUnread = 0;
+    const dot = $("bellDot");
+    if (dot) dot.classList.add("hide");
+  }
+
+  function openNotification(n) {
+    $("notifs").classList.add("hide");
+    if (n.post) {
+      openBlog(n.post);
+      return;
+    }
+    if (n.actor && n.actor.id) openProfile(n.actor.id);
   }
 
   function updateBlogCount() {
@@ -442,6 +536,22 @@ export function initSocial({ toast, onPeople } = {}) {
       }
     });
 
+    $("bell").onclick = () => {
+      if (!me) return;
+      if (typeof Notification !== "undefined" && Notification.permission === "default") {
+        try {
+          Notification.requestPermission();
+        } catch {
+          /* older browsers only ask through a callback */
+        }
+      }
+      openNotifications();
+    };
+    $("notifClose").onclick = () => $("notifs").classList.add("hide");
+    $("notifs").addEventListener("click", (e) => {
+      if (e.target === $("notifs")) $("notifs").classList.add("hide");
+    });
+
     $("blog").onclick = () => {
       if (!me) return;
       openBlog();
@@ -544,7 +654,10 @@ export function initSocial({ toast, onPeople } = {}) {
     $("profile").classList.add("hide");
     $("editMe").classList.add("hide");
     $("blogPanel").classList.add("hide");
+    $("notifs").classList.add("hide");
     $("friends").classList.remove("on");
+    notifRows = [];
+    lastUnread = 0;
   }
 
   bind();

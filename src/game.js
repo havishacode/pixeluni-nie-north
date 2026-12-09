@@ -159,6 +159,10 @@ export class Campus {
     if (gate) gate.classList.toggle("hide", this.mode !== "inside");
     const runGate = document.getElementById("runGate");
     if (runGate) runGate.classList.toggle("hide", this.mode !== "inside");
+    const ludoGate = document.getElementById("ludoGate");
+    if (ludoGate) ludoGate.classList.toggle("hide", this.mode !== "inside");
+    const chessGate = document.getElementById("chessGate");
+    if (chessGate) chessGate.classList.toggle("hide", this.mode !== "inside");
   }
 
   toggleMusic() {

@@ -14,6 +14,7 @@ const K = {
   posts: "pixeluni.posts.v1",
   comments: "pixeluni.comments.v1",
   votes: "pixeluni.votes.v1",
+  notifications: "pixeluni.notifications.v1",
 };
 
 export const ONLINE_MS = 45000;
@@ -161,6 +162,8 @@ export function toggleFollow(me, email) {
   else list.splice(at, 1);
   map[me] = list;
   write(K.follows, map);
+  if (at === -1) note(email, me, "follow", null);
+  else forget(email, me, "follow", null);
   emit();
   return at === -1;
 }
@@ -288,15 +291,89 @@ export function toggleVote(me, postId) {
   if (at === -1) list.push({ post: postId, by: me, at: Date.now() });
   else list.splice(at, 1);
   write(K.votes, list.slice(-4000));
+  const post = posts().find((p) => String(p.id) === String(postId));
+  if (post) {
+    if (at === -1) note(post.author, me, "upvote", post.id);
+    else forget(post.author, me, "upvote", post.id);
+  }
   emit();
   return at === -1;
 }
 
+/* ---------------- notifications ---------------- */
+function notificationsRaw() {
+  const list = read(K.notifications, []);
+  return Array.isArray(list) ? list : [];
+}
+
+const postKeyOf = (post) => (post === null || post === undefined ? null : String(post));
+
+function note(target, actor, kind, post) {
+  if (!target || !actor || target === actor) return;
+  const key = postKeyOf(post);
+  const list = notificationsRaw();
+  if (list.some((n) => n.user === target && n.actor === actor && n.kind === kind && n.post === key)) return;
+  list.push({ id: "n" + Date.now() + Math.random().toString(36).slice(2, 6), user: target, actor, kind, post: key, at: Date.now(), read: false });
+  write(K.notifications, list.slice(-1000));
+}
+
+function forget(target, actor, kind, post) {
+  const key = postKeyOf(post);
+  const left = notificationsRaw().filter(
+    (n) => !(n.user === target && n.actor === actor && n.kind === kind && n.post === key)
+  );
+  write(K.notifications, left);
+}
+
+export function notifications(me) {
+  const all = posts();
+  return notificationsRaw()
+    .filter((n) => n.user === me)
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 40)
+    .map((n) => {
+      const actor = profile(n.actor);
+      const post = n.post ? all.find((p) => String(p.id) === n.post) : null;
+      return {
+        id: n.id,
+        kind: n.kind,
+        at: n.at,
+        read: Boolean(n.read),
+        post: n.post,
+        snippet: post ? post.body.slice(0, 80) : "",
+        actor: { id: n.actor, name: actor.name, look: actor.look },
+      };
+    });
+}
+
+export function unreadNotifications(me) {
+  return notificationsRaw().filter((n) => n.user === me && !n.read).length;
+}
+
+export function markNotificationsRead(me) {
+  const list = notificationsRaw();
+  let changed = false;
+  list.forEach((n) => {
+    if (n.user === me && !n.read) {
+      n.read = true;
+      changed = true;
+    }
+  });
+  if (changed) {
+    write(K.notifications, list);
+    emit();
+  }
+  return true;
+}
+
 export function feed(me = null) {
   const all = comments();
+  const mine = me ? following(me) : [];
+  // People you follow come first, then everyone else — each newest-first.
+  const rank = (post) => (mine.indexOf(post.author) === -1 ? 1 : 0);
   return posts()
     .slice()
-    .sort((a, b) => b.at - a.at)
+    .sort((a, b) => rank(a) - rank(b) || b.at - a.at)
     .slice(0, 60)
     .map((post) => ({
       id: post.id,
@@ -316,8 +393,11 @@ export function createPost(me, text) {
   const body = String(text || "").trim().slice(0, 400);
   if (!body) return false;
   const list = posts();
-  list.unshift({ id: "p" + Date.now() + Math.random().toString(36).slice(2, 6), author: me, body, at: Date.now() });
+  const post = { id: "p" + Date.now() + Math.random().toString(36).slice(2, 6), author: me, body, at: Date.now() };
+  list.unshift(post);
   write(K.posts, list.slice(0, 200));
+  // everyone who follows you hears about it, like the hosted triggers do
+  followers(me).forEach((who) => note(who, me, "post", post.id));
   emit();
   return true;
 }
@@ -328,6 +408,8 @@ export function createComment(me, postId, text) {
   const list = comments();
   list.push({ id: "c" + Date.now() + Math.random().toString(36).slice(2, 6), post: postId, author: me, body, at: Date.now() });
   write(K.comments, list.slice(-800));
+  const post = posts().find((p) => String(p.id) === String(postId));
+  if (post) note(post.author, me, "comment", post.id);
   emit();
   return true;
 }

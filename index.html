@@ -96,12 +96,15 @@
         <button class="icon" id="edit" aria-label="Back to dress-up" title="Back to dress-up">✎</button>
         <button class="icon" id="music" aria-label="Toggle music" title="Toggle music">♫</button>
         <button class="icon" id="light" aria-label="Change time of day" title="Change time of day">☼</button>
+        <button class="icon" id="bell" aria-label="Notifications" title="Notifications">🔔<span class="bell-dot hide" id="bellDot"></span></button>
         <button class="icon" id="friends" aria-label="Campus friends" title="Who is online">👥</button>
         <button class="icon" id="me" aria-label="My profile" title="My profile">☺</button>
         <button class="icon" id="fullscreen" aria-label="Toggle fullscreen" title="Toggle fullscreen">⛶</button>
       </div>
       <button id="gate" class="gate hide" aria-label="Enter Station Sus">🚀 ENTER STATION SUS</button>
       <button id="runGate" class="gate run-gate hide" aria-label="Play College Run">🏃 COLLEGE RUN</button>
+      <button id="ludoGate" class="gate ludo-gate hide" aria-label="Play Ludo with classmates">🎲 LUDO</button>
+      <button id="chessGate" class="gate chess-gate hide" aria-label="Play Chess with a classmate">♞ CHESS</button>
       <button id="blog" class="blogbar" aria-label="Open the campus blog site">✎ BLOG SITE</button>
       <div class="mobile"><button class="pill" data-key="left">◀</button><button class="pill jump" data-key="jump">JUMP</button><button class="pill" data-key="right">▶</button></div>
       <div class="caption"><span class="controls"><span class="key">←</span><span class="key">→</span> walk &nbsp; <span class="key">SPACE</span> jump &nbsp; <span class="key">E</span> enter / exit</span></div>
@@ -148,6 +151,17 @@
     </div>
   </div>
 
+  <!-- notifications: upvotes, comments, new followers, new posts -->
+  <div id="notifs" class="overlay hide">
+    <div class="sheet notif-sheet">
+      <header class="sheet-head">
+        <h2>Notifications</h2>
+        <button class="x" id="notifClose" aria-label="Close">✕</button>
+      </header>
+      <div class="notif-list" id="notifList"></div>
+    </div>
+  </div>
+
   <!-- someone's profile -->
   <div id="profile" class="overlay hide">
     <div class="profile-card">
@@ -185,6 +199,7 @@
 
   <div id="susHost"></div>
   <div id="runHost"></div>
+  <div id="gamesHost"></div>
 
   <div id="toast" class="toast hide" role="status"></div>
 

@@ -322,3 +322,164 @@ exception
   when duplicate_object then null;
   when undefined_object then null;
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- 9. notifications: upvotes, comments, follows, and new posts from follows
+--
+-- Rows are written by triggers, never by the browser, so a student can never
+-- forge an inbox row for somebody else. Each student reads and marks read only
+-- their own rows.
+-- ---------------------------------------------------------------------------
+create table if not exists public.notifications (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  actor uuid not null references public.profiles(id) on delete cascade,
+  kind text not null check (kind in ('upvote', 'comment', 'follow', 'post')),
+  post_id bigint references public.posts(id) on delete cascade,
+  read_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists notifications_inbox on public.notifications (user_id, created_at desc);
+create index if not exists notifications_unread on public.notifications (user_id) where read_at is null;
+
+alter table public.notifications enable row level security;
+
+drop policy if exists "read your own notifications" on public.notifications;
+create policy "read your own notifications"
+  on public.notifications for select to authenticated using (user_id = auth.uid());
+
+drop policy if exists "mark your own notifications read" on public.notifications;
+create policy "mark your own notifications read"
+  on public.notifications for update to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+drop policy if exists "clear your own notifications" on public.notifications;
+create policy "clear your own notifications"
+  on public.notifications for delete to authenticated using (user_id = auth.uid());
+
+-- Students may read the inbox fields and flip read_at. They may not insert:
+-- every row comes from a trigger below.
+revoke select, insert, update, delete on public.notifications from anon, authenticated;
+grant select (id, actor, kind, post_id, read_at, created_at) on public.notifications to authenticated;
+grant update (read_at) on public.notifications to authenticated;
+grant delete on public.notifications to authenticated;
+
+-- One shared "add to an inbox" helper. Not callable by students.
+create or replace function public.push_notification(target uuid, actor_id uuid, kind text, post bigint)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if target is null or actor_id is null or target = actor_id then
+    return;
+  end if;
+  insert into public.notifications (user_id, actor, kind, post_id)
+  values (target, actor_id, kind, post);
+end;
+$$;
+
+revoke execute on function public.push_notification(uuid, uuid, text, bigint) from public, anon, authenticated;
+
+-- follow / unfollow
+create or replace function public.notify_follow()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    perform public.push_notification(new.following, new.follower, 'follow', null);
+    return new;
+  end if;
+  delete from public.notifications
+   where user_id = old.following and actor = old.follower and kind = 'follow';
+  return old;
+end;
+$$;
+
+drop trigger if exists follows_notify on public.follows;
+create trigger follows_notify
+  after insert or delete on public.follows
+  for each row execute function public.notify_follow();
+
+-- upvote / take it back
+create or replace function public.notify_vote()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  owner uuid;
+begin
+  if tg_op = 'INSERT' then
+    select author into owner from public.posts where id = new.post_id;
+    perform public.push_notification(owner, new.voter, 'upvote', new.post_id);
+    return new;
+  end if;
+  select author into owner from public.posts where id = old.post_id;
+  delete from public.notifications
+   where user_id = owner and actor = old.voter and kind = 'upvote' and post_id = old.post_id;
+  return old;
+end;
+$$;
+
+drop trigger if exists post_votes_notify on public.post_votes;
+create trigger post_votes_notify
+  after insert or delete on public.post_votes
+  for each row execute function public.notify_vote();
+
+-- comment
+create or replace function public.notify_comment()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  owner uuid;
+begin
+  select author into owner from public.posts where id = new.post_id;
+  perform public.push_notification(owner, new.author, 'comment', new.post_id);
+  return new;
+end;
+$$;
+
+drop trigger if exists post_comments_notify on public.post_comments;
+create trigger post_comments_notify
+  after insert on public.post_comments
+  for each row execute function public.notify_comment();
+
+-- new post: everybody who follows the author
+create or replace function public.notify_post()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.notifications (user_id, actor, kind, post_id)
+  select f.follower, new.author, 'post', new.id
+  from public.follows f
+  where f.following = new.author and f.follower <> new.author;
+  return new;
+end;
+$$;
+
+drop trigger if exists posts_notify on public.posts;
+create trigger posts_notify
+  after insert on public.posts
+  for each row execute function public.notify_post();
+
+-- live bell: new rows arrive in the browser as they happen
+do $$
+begin
+  alter publication supabase_realtime add table public.notifications;
+exception
+  when duplicate_object then null;
+  when undefined_object then null;
+end $$;
